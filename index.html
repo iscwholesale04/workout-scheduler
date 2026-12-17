@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Find time to work out around your classes, work and personal life.">
+  <meta name="theme-color" content="#ffffff">
+  <title>Make Time: workouts that fit your week</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="top">
+    <div class="wrap top-inner">
+      <p class="brand">Make Time</p>
+      <nav aria-label="Steps">
+        <ol class="steps">
+          <li><button type="button" class="step" data-view="week">1. My week</button></li>
+          <li><button type="button" class="step" data-view="plan">2. My workouts</button></li>
+          <li><button type="button" class="step" data-view="progress">3. Progress</button></li>
+        </ol>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <!-- 1. My week -->
+    <section id="view-week" class="view" aria-labelledby="week-title">
+      <h1 id="week-title">My week</h1>
+      <p class="lead">Add what's fixed in your week. We'll fit your workouts around it, without touching your studies, work or personal time.</p>
+
+      <div class="columns">
+        <div class="card">
+          <h2>My fixed commitments</h2>
+          <ul id="commitment-list" class="commitments"></ul>
+          <p id="no-commitments" class="muted" hidden>Nothing added yet.</p>
+
+          <form id="commitment-form" class="form" novalidate>
+            <h3>Add a commitment</h3>
+            <div class="row">
+              <label class="field grow">
+                <span>What is it?</span>
+                <input id="c-label" type="text" placeholder="e.g. Classes, Part-time job" required maxlength="40">
+              </label>
+              <label class="field">
+                <span>Type</span>
+                <select id="c-type">
+                  <option value="study">Studies</option>
+                  <option value="work">Work</option>
+                  <option value="personal">Personal / family</option>
+                </select>
+              </label>
+            </div>
+            <fieldset class="field">
+              <legend>Days</legend>
+              <div class="days" id="c-days"></div>
+            </fieldset>
+            <div class="row">
+              <label class="field"><span>From</span><input id="c-start" type="time" value="09:00" required></label>
+              <label class="field"><span>Until</span><input id="c-end" type="time" value="16:00" required></label>
+            </div>
+            <p id="c-error" class="error" role="alert"></p>
+            <button type="submit" class="btn secondary">Add commitment</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2>My goal</h2>
+          <form id="goal-form" class="form">
+            <label class="field">
+              <span>I want to work out</span>
+              <select id="g-per-week">
+                <option value="1">1 time a week</option>
+                <option value="2">2 times a week</option>
+                <option value="3" selected>3 times a week</option>
+                <option value="4">4 times a week</option>
+                <option value="5">5 times a week</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>For about</span>
+              <select id="g-duration">
+                <option value="30">30 minutes</option>
+                <option value="45" selected>45 minutes</option>
+                <option value="60">60 minutes</option>
+                <option value="90">90 minutes</option>
+              </select>
+            </label>
+            <div class="row">
+              <label class="field"><span>My day starts at</span><input id="g-wake" type="time" value="07:00"></label>
+              <label class="field"><span>Too tired after</span><input id="g-cutoff" type="time" value="20:00"></label>
+            </div>
+            <p class="muted small">"Too tired after" is the time when, realistically, a workout won't happen anymore.</p>
+          </form>
+          <div class="promise">
+            <p><strong>Without hurting:</strong></p>
+            <ul>
+              <li>My studies</li>
+              <li>My work</li>
+              <li>My personal life</li>
+            </ul>
+          </div>
+          <button type="button" id="find-time" class="btn primary block">Find time for me</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. My workouts -->
+    <section id="view-plan" class="view" aria-labelledby="plan-title" hidden>
+      <h1 id="plan-title">Your workouts</h1>
+      <p id="plan-summary" class="lead"></p>
+      <div id="plan-list" class="plan-grid"></div>
+      <div class="card prep">
+        <h2>Get ready the night before</h2>
+        <ul class="checklist">
+          <li>Clothes and a towel</li>
+          <li>A water bottle</li>
+          <li>A snack, so you have energy after class or work</li>
+        </ul>
+      </div>
+      <div class="actions">
+        <button type="button" class="btn secondary" data-go="week">Change my week</button>
+        <button type="button" class="btn primary" data-go="progress">I'll do it!</button>
+      </div>
+    </section>
+
+    <!-- 3. Progress -->
+    <section id="view-progress" class="view" aria-labelledby="progress-title" hidden>
+      <h1 id="progress-title">Your week</h1>
+      <div class="card score">
+        <p id="score-number" class="big"></p>
+        <p id="score-text"></p>
+      </div>
+      <ul id="progress-list" class="progress-list"></ul>
+      <div class="actions">
+        <button type="button" class="btn secondary" data-go="plan">Back to my workouts</button>
+        <button type="button" id="next-week" class="btn primary">Plan next week</button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap foot">
+    <p class="muted small">Your week is saved only in this browser.</p>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

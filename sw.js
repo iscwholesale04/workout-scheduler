@@ -1,6 +1,6 @@
 // Offline support: serve the app shell from cache, update it in the background.
 // Survey answers (POST to Google) are never cached.
-var CACHE = 'make-time-v1.2';
+var CACHE = 'make-time-v1.2.1';
 var SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'config.js', 'manifest.webmanifest',
   'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 

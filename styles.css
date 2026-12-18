@@ -166,3 +166,6 @@ body { overscroll-behavior-y: none; }
 .dash-table .num { text-align: right; }
 #commit-seq:empty { display: none; }
 @media (max-width: 520px) { .dash-table .mono, .dash-table th:nth-child(2) { display: none; } }
+
+/* Headings get focus when a screen opens (for screen readers); no visible box. */
+h1[tabindex="-1"]:focus { outline: none; }

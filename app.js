@@ -775,7 +775,12 @@
 
   // ---------- Installable app ----------
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    var hadWorker = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.register('sw.js').catch(function () { /* app still works online */ });
+    // When an update takes over, reload once so every file is the new version.
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (hadWorker && !window.__reloaded) { window.__reloaded = true; location.reload(); }
+    });
   }
   var installPrompt = null;
   window.addEventListener('beforeinstallprompt', function (e) {

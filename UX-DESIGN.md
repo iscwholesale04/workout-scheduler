@@ -82,3 +82,14 @@ Information is grouped into small chunks, which keeps working memory free:
 1. Run the same tasks with new participants on **v2.0**.
 2. Open **Survey results** and switch **Prototype version** between `v1.2` and `v2.0`. Higher SEQ ease scores on v2.0 mean the redesign helped. Pay attention to *Add a commitment* and *Find time for me*.
 3. Download the CSV for the report. Each row includes `prototype_version`.
+
+---
+
+## v2.1: colour update
+
+| Change | Principle |
+|---|---|
+| A **second colour, teal**, used only for workouts and progress (Next up card, workout blocks, progress bar and ring, selected tab). The warm brown stays the colour for main buttons. | **Gestalt similarity**: one colour means one thing everywhere. **Aesthetic and minimalist design** (Nielsen #8): two colours only. |
+| **Soft cards** (light shadow, thin border) on a warm off-white page, instead of heavy black outlines. | **Visual hierarchy**: less visual noise, so the important parts stand out. |
+| Text on both colours passes WCAG AA contrast (teal 5.5:1, brown 5.3:1 with white). | **Accessibility**. |
+| The SEQ rating buttons stay **neutral** (no red-to-green colours). | Avoids **survey bias**: colouring the scale would nudge answers. |

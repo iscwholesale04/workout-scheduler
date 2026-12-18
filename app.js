@@ -33,6 +33,92 @@
     try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) { /* ignore */ }
   }
 
+  // ---------- SEQ analytics (saved in this browser) ----------
+  var EVENTS_KEY = 'make-time-seq-v1';
+  var SEQS = {
+    usefulness: {
+      name: 'SEQ 1: Workout usefulness',
+      question: 'Overall, do you find this workout useful?',
+      low: 'Not useful', high: 'Very useful'
+    },
+    ease: {
+      name: 'SEQ 2: Task ease',
+      question: 'Overall, how easy or difficult was it to complete this task?',
+      low: 'Very difficult', high: 'Very easy'
+    }
+  };
+  var TASKS = {
+    find_time: 'Find time for me',
+    mark_done: 'Mark a workout as done',
+    short_workout: 'Do the short one (tough day)',
+    move_workout: 'Move it to a later day (tough day)'
+  };
+  if (!state.participant) state.participant = 1;
+  if (!state.answered) state.answered = {};
+
+  function loadEvents() {
+    try { return JSON.parse(localStorage.getItem(EVENTS_KEY)) || []; } catch (e) { return []; }
+  }
+  function saveEvents(list) {
+    try { localStorage.setItem(EVENTS_KEY, JSON.stringify(list)); } catch (e) { /* ignore */ }
+  }
+  // One answer per question per participant: answering again replaces it.
+  function track(seq, key, label, rating) {
+    var list = loadEvents().filter(function (e) {
+      return !(e.seq === seq && e.key === key && e.participant === state.participant);
+    });
+    list.push({
+      seq: seq, key: key, label: label, rating: rating,
+      participant: state.participant, time: new Date().toISOString()
+    });
+    saveEvents(list);
+    state.answered[seq + ':' + key] = rating;
+    save();
+  }
+
+  // A row of 1-5 buttons. `small` is the compact in-card version.
+  function seqWidget(seq, key, label, small, onDone) {
+    var def = SEQS[seq];
+    var box = make('div', 'seq' + (small ? ' seq-small' : ''));
+    var qid = 'q-' + seq + '-' + key.replace(/[^a-z0-9]/gi, '');
+    var q = make('p', 'seq-q', def.question);
+    q.id = qid;
+    box.appendChild(q);
+    var row = make('div', 'seq-scale');
+    row.setAttribute('role', 'group');
+    row.setAttribute('aria-labelledby', qid);
+    var current = state.answered[seq + ':' + key];
+    for (var i = 1; i <= 5; i++) {
+      (function (n) {
+        var b = make('button', 'seq-btn', String(n));
+        b.type = 'button';
+        b.setAttribute('aria-pressed', String(current === n));
+        b.setAttribute('aria-label', n + ' of 5' + (n === 1 ? ', ' + def.low : n === 5 ? ', ' + def.high : ''));
+        b.addEventListener('click', function () {
+          track(seq, key, label, n);
+          row.querySelectorAll('.seq-btn').forEach(function (x) {
+            x.setAttribute('aria-pressed', String(x === b));
+          });
+          thanks.textContent = 'Thanks, saved.';
+          if (onDone) onDone(n);
+        });
+        row.appendChild(b);
+      })(i);
+    }
+    box.appendChild(row);
+    var ends = make('div', 'seq-ends');
+    ends.appendChild(make('span', null, '1 = ' + def.low));
+    ends.appendChild(make('span', null, '5 = ' + def.high));
+    box.appendChild(ends);
+    var thanks = make('p', 'seq-thanks');
+    thanks.setAttribute('aria-live', 'polite');
+    box.appendChild(thanks);
+    return box;
+  }
+
+  // Which task just finished, so its ease question shows in the right place.
+  var pendingEase = null; // { task: 'mark_done', workoutId: 123 } or { task: 'find_time' }
+
   // ---------- Time helpers ----------
   function toMin(t) { var p = t.split(':'); return (+p[0]) * 60 + (+p[1]); }
   function toTime(m) {
@@ -161,7 +247,7 @@
   function show(view) {
     state.view = view;
     save();
-    ['week', 'plan', 'progress'].forEach(function (v) {
+    ['week', 'plan', 'progress', 'dashboard'].forEach(function (v) {
       el('view-' + v).hidden = v !== view;
     });
     document.querySelectorAll('.step').forEach(function (b) {
@@ -170,6 +256,7 @@
     });
     if (view === 'plan') renderPlan();
     if (view === 'progress') renderProgress();
+    if (view === 'dashboard') renderDashboard();
     window.scrollTo(0, 0);
     var h = el('view-' + view).querySelector('h1');
     if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); }
@@ -235,6 +322,13 @@
         ? 'We found ' + n + ' of the ' + want + ' workouts you wanted, without touching anything else. That still counts.'
         : n + ' workouts of ' + state.goal.duration + ' minutes, placed where you’ll still have energy. Nothing else is moved.');
 
+    // SEQ 2 for "Find time for me", shown right after the plan is made.
+    var top = el('plan-seq');
+    top.textContent = '';
+    if (pendingEase && pendingEase.task === 'find_time') {
+      top.appendChild(seqWidget('ease', 'find_time', TASKS.find_time, false, function () { pendingEase = null; }));
+    }
+
     var today = todayIndex();
     state.plan.forEach(function (w) {
       var card = make('article', 'card workout' + (w.day === today ? ' is-today' : ''));
@@ -242,18 +336,22 @@
       card.appendChild(make('h2', 'day', DAYS[w.day]));
       card.appendChild(make('p', 'time', toTime(w.start) + ', ' + w.duration + ' min'));
       card.appendChild(make('p', 'reason', w.reason));
+      // SEQ 1: small usefulness rating under each workout's details.
+      card.appendChild(seqWidget('usefulness', 'w' + w.id, DAYS[w.day] + ' ' + toTime(w.start), true));
 
       if (w.status === 'done' || w.status === 'short') {
         card.appendChild(make('p', 'status', w.status === 'short' ? 'Short one done ✓' : 'Done ✓'));
         var undo = make('button', 'link-btn', 'Undo');
         undo.type = 'button';
-        undo.addEventListener('click', function () { w.status = 'planned'; save(); renderPlan(); });
+        undo.addEventListener('click', function () { w.status = 'planned'; pendingEase = null; save(); renderPlan(); });
         card.appendChild(undo);
       } else {
         var actions = make('div', 'workout-actions');
         var done = make('button', 'btn primary small', 'Done');
         done.type = 'button';
-        done.addEventListener('click', function () { w.status = 'done'; save(); renderPlan(); });
+        done.addEventListener('click', function () {
+          w.status = 'done'; pendingEase = { task: 'mark_done', workoutId: w.id }; save(); renderPlan();
+        });
         var tough = make('button', 'btn secondary small', 'Tough day?');
         tough.type = 'button';
         tough.setAttribute('aria-expanded', 'false');
@@ -266,11 +364,14 @@
         var pa = make('div', 'workout-actions');
         var shortBtn = make('button', 'btn primary small', 'I did the short one');
         shortBtn.type = 'button';
-        shortBtn.addEventListener('click', function () { w.status = 'short'; save(); renderPlan(); });
+        shortBtn.addEventListener('click', function () {
+          w.status = 'short'; pendingEase = { task: 'short_workout', workoutId: w.id }; save(); renderPlan();
+        });
         var moveBtn = make('button', 'btn secondary small', 'Move it to a later day');
         moveBtn.type = 'button';
         moveBtn.addEventListener('click', function () {
           if (moveWorkout(w)) {
+            pendingEase = { task: 'move_workout', workoutId: w.id };
             state.plan.sort(function (a, b) { return a.day - b.day; });
             save(); renderPlan();
           } else {
@@ -284,6 +385,11 @@
           panel.hidden = !panel.hidden;
           tough.setAttribute('aria-expanded', String(!panel.hidden));
         });
+      }
+      // SEQ 2: one-line ease question under the buttons, right after a task.
+      if (pendingEase && pendingEase.workoutId === w.id) {
+        var t = pendingEase.task;
+        card.appendChild(seqWidget('ease', t + ':w' + w.id, TASKS[t] + ' (' + DAYS[w.day] + ')', true, function () { pendingEase = null; }));
       }
       list.appendChild(card);
     });
@@ -351,6 +457,7 @@
       return;
     }
     state.plan = buildPlan();
+    pendingEase = { task: 'find_time' };
     save();
     show('plan');
   });
@@ -366,6 +473,108 @@
   });
   document.querySelectorAll('[data-go]').forEach(function (b) {
     b.addEventListener('click', function () { show(b.dataset.go); });
+  });
+
+  // ---------- Dashboard ----------
+  function statsBlock(title, question, def, events) {
+    var card = make('article', 'card stat');
+    card.appendChild(make('h3', null, title));
+    card.appendChild(make('p', 'muted small', '\u201c' + question + '\u201d'));
+    var n = events.length;
+    var avg = n ? events.reduce(function (s, e) { return s + e.rating; }, 0) / n : 0;
+    var nums = make('div', 'stat-nums');
+    var a = make('p', 'stat-avg', n ? avg.toFixed(1) : '\u2013');
+    nums.appendChild(a);
+    nums.appendChild(make('p', 'muted small', n ? 'average of 5, from ' + n + (n === 1 ? ' answer' : ' answers') : 'No answers yet'));
+    card.appendChild(nums);
+    var bars = make('div', 'bars');
+    for (var r = 5; r >= 1; r--) {
+      var count = events.filter(function (e) { return e.rating === r; }).length;
+      var row = make('div', 'bar-row');
+      row.appendChild(make('span', 'bar-label', r + (r === 5 ? ' ' + def.high : r === 1 ? ' ' + def.low : '')));
+      var track = make('span', 'bar-track');
+      var fill = make('span', 'bar-fill');
+      fill.style.width = (n ? (count / n) * 100 : 0) + '%';
+      track.appendChild(fill);
+      row.appendChild(track);
+      row.appendChild(make('span', 'bar-count', String(count)));
+      bars.appendChild(row);
+    }
+    card.appendChild(bars);
+    return card;
+  }
+
+  function renderDashboard() {
+    var events = loadEvents();
+    var participants = {};
+    events.forEach(function (e) { participants[e.participant] = 1; });
+    el('dash-summary').textContent = events.length
+      ? events.length + ' answers from ' + Object.keys(participants).length + ' participant(s) on this device. You are recording participant ' + state.participant + '.'
+      : 'No answers on this device yet. You are recording participant ' + state.participant + '.';
+
+    var u = el('dash-usefulness');
+    u.textContent = '';
+    var useful = events.filter(function (e) { return e.seq === 'usefulness'; });
+    u.appendChild(statsBlock('All workouts', SEQS.usefulness.question, SEQS.usefulness, useful));
+    DAYS.forEach(function (d) {
+      var forDay = useful.filter(function (e) { return e.label.indexOf(d) === 0; });
+      if (forDay.length) u.appendChild(statsBlock(d + ' workouts', SEQS.usefulness.question, SEQS.usefulness, forDay));
+    });
+
+    var g = el('dash-ease');
+    g.textContent = '';
+    Object.keys(TASKS).forEach(function (t) {
+      var forTask = events.filter(function (e) { return e.seq === 'ease' && e.key.split(':')[0] === t; });
+      g.appendChild(statsBlock(TASKS[t], SEQS.ease.question, SEQS.ease, forTask));
+    });
+
+    var body = el('dash-rows');
+    body.textContent = '';
+    events.slice().reverse().forEach(function (e) {
+      var tr = make('tr');
+      [new Date(e.time).toLocaleString(), 'P' + e.participant, SEQS[e.seq].name, e.label, String(e.rating)].forEach(function (v) {
+        tr.appendChild(make('td', null, v));
+      });
+      body.appendChild(tr);
+    });
+    el('dash-empty').hidden = events.length > 0;
+  }
+
+  function exportCsv() {
+    var rows = [['time', 'participant', 'survey', 'question', 'task_or_workout', 'rating']];
+    loadEvents().forEach(function (e) {
+      rows.push([e.time, e.participant, e.seq, SEQS[e.seq].question, e.label, e.rating]);
+    });
+    var csv = rows.map(function (r) {
+      return r.map(function (v) { return '"' + String(v).replace(/"/g, '""') + '"'; }).join(',');
+    }).join('\n');
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+    a.download = 'make-time-seq-results.csv';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+
+  el('open-dashboard').addEventListener('click', function () { show('dashboard'); });
+  el('dash-export').addEventListener('click', exportCsv);
+  el('dash-next').addEventListener('click', function () {
+    var keep = state.participant + 1;
+    state = JSON.parse(JSON.stringify(defaults));
+    state.participant = keep;
+    state.answered = {};
+    pendingEase = null;
+    save();
+    renderCommitments();
+    renderGoal();
+    show('week');
+  });
+  el('dash-clear').addEventListener('click', function () {
+    if (!confirm('Delete all survey answers saved on this device? This can\u2019t be undone. Export a CSV first if you need them.')) return;
+    saveEvents([]);
+    state.answered = {};
+    save();
+    renderDashboard();
   });
 
   // ---------- Start ----------

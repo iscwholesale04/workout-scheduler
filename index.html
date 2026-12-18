@@ -108,6 +108,7 @@
     <section id="view-plan" class="view" aria-labelledby="plan-title" hidden>
       <h1 id="plan-title">Your workouts</h1>
       <p id="plan-summary" class="lead"></p>
+      <div id="plan-seq" class="plan-seq"></div>
       <div id="plan-list" class="plan-grid"></div>
       <div class="card prep">
         <h2>Get ready the night before</h2>
@@ -136,10 +137,38 @@
         <button type="button" id="next-week" class="btn primary">Plan next week</button>
       </div>
     </section>
+
+    <!-- Results dashboard (for the research team) -->
+    <section id="view-dashboard" class="view" aria-labelledby="dash-title" hidden>
+      <h1 id="dash-title">Survey results</h1>
+      <p id="dash-summary" class="lead"></p>
+      <div class="actions dash-actions">
+        <button type="button" id="dash-next" class="btn primary">Start next participant</button>
+        <button type="button" id="dash-export" class="btn secondary">Export CSV</button>
+        <button type="button" id="dash-clear" class="btn secondary">Clear answers</button>
+      </div>
+
+      <h2 class="dash-h">SEQ 1: Is the workout useful?</h2>
+      <p class="muted small">Asked on every workout card. 1 = Not useful, 5 = Very useful.</p>
+      <div id="dash-usefulness" class="stat-grid"></div>
+
+      <h2 class="dash-h">SEQ 2: How easy was the task? (one per task)</h2>
+      <p class="muted small">Asked right after each task. 1 = Very difficult, 5 = Very easy.</p>
+      <div id="dash-ease" class="stat-grid"></div>
+
+      <h2 class="dash-h">All answers</h2>
+      <div class="table-wrap">
+        <table class="dash-table">
+          <thead><tr><th scope="col">Time</th><th scope="col">Participant</th><th scope="col">Survey</th><th scope="col">Task or workout</th><th scope="col">Rating</th></tr></thead>
+          <tbody id="dash-rows"></tbody>
+        </table>
+      </div>
+      <p id="dash-empty" class="muted">No answers yet.</p>
+    </section>
   </main>
 
   <footer class="wrap foot">
-    <p class="muted small">Your week is saved only in this browser.</p>
+    <p class="muted small">Your week is saved only in this browser. <button type="button" id="open-dashboard" class="link-btn small">Survey results</button></p>
   </footer>
 
   <script src="app.js"></script>

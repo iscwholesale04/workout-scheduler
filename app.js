@@ -275,10 +275,11 @@
     ['week', 'plan', 'progress', 'dashboard'].forEach(function (v) {
       el('view-' + v).hidden = v !== view;
     });
+    // Tabs are never disabled: an empty screen explains what to do instead.
     document.querySelectorAll('.step').forEach(function (b) {
-      if (b.dataset.view === view) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
-      if (b.dataset.view !== 'week') b.disabled = !state.plan.length;
+      if (b.dataset.view === view) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });
+    if (view === 'week') renderStrip(el('strip-week'), false);
     if (view === 'plan') renderPlan();
     if (view === 'progress') renderProgress();
     if (view === 'dashboard') renderDashboard();
@@ -287,17 +288,40 @@
     if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); }
   }
 
+  // ----- Toast: short feedback with an Undo -----
+  var toastTimer = null, toastUndo = null;
+  function toast(text, undo) {
+    el('toast-text').textContent = text;
+    toastUndo = undo || null;
+    el('toast-undo').hidden = !undo;
+    el('toast').hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el('toast').hidden = true; toastUndo = null; }, undo ? 6000 : 3500);
+  }
+  el('toast-undo').addEventListener('click', function () {
+    if (toastUndo) toastUndo();
+    toastUndo = null;
+    el('toast').hidden = true;
+  });
+
+  // ----- Chips (radio / checkbox buttons that show every option) -----
+  function chip(type, name, value, text, checked, label) {
+    var l = make('label', 'chip');
+    var i = document.createElement('input');
+    i.type = type; i.name = name; i.value = value; i.checked = !!checked;
+    if (label) i.setAttribute('aria-label', label);
+    l.appendChild(i);
+    l.appendChild(make('span', null, text));
+    return l;
+  }
+  function checkedValue(name) {
+    var c = document.querySelector('input[name="' + name + '"]:checked');
+    return c ? c.value : null;
+  }
+
   function renderDayPicker() {
     var box = el('c-days');
-    SHORT.forEach(function (name, i) {
-      var label = make('label', 'day-toggle');
-      var input = document.createElement('input');
-      input.type = 'checkbox'; input.value = i; input.name = 'day';
-      input.setAttribute('aria-label', DAYS[i]);
-      label.appendChild(input);
-      label.appendChild(make('span', null, name));
-      box.appendChild(label);
-    });
+    SHORT.forEach(function (name, i) { box.appendChild(chip('checkbox', 'day', i, name, false, DAYS[i])); });
   }
 
   function describeDays(days) {
@@ -307,13 +331,55 @@
     return sorted.map(function (d) { return SHORT[d]; }).join(', ');
   }
 
+  // ----- Week strip: the whole week as a picture, 06:00 to 22:00 -----
+  var STRIP_FROM = 6 * 60, STRIP_TO = 22 * 60;
+  function renderStrip(box, withWorkouts) {
+    box.textContent = '';
+    var today = todayIndex();
+    var grid = make('div', 'strip-grid');
+    for (var d = 0; d < 7; d++) {
+      var col = make('div', 'strip-day' + (d === today ? ' is-today' : ''));
+      col.appendChild(make('span', 'strip-name', SHORT[d].charAt(0) + SHORT[d].slice(1, 2)));
+      var lane = make('div', 'strip-lane');
+      var add = function (s, e, cls) {
+        s = Math.max(s, STRIP_FROM); e = Math.min(e, STRIP_TO);
+        if (e <= s) return;
+        var b = make('span', 'blk ' + cls);
+        b.style.top = ((s - STRIP_FROM) / (STRIP_TO - STRIP_FROM) * 100) + '%';
+        b.style.height = ((e - s) / (STRIP_TO - STRIP_FROM) * 100) + '%';
+        lane.appendChild(b);
+      };
+      busyOn(d).forEach(function (b) { add(b.s, b.e, 'blk-' + b.c.type); });
+      if (withWorkouts) {
+        state.plan.forEach(function (w) {
+          if (w.day === d) add(w.start, w.start + w.duration, 'blk-workout' + (w.status !== 'planned' ? ' is-done' : ''));
+        });
+      }
+      col.appendChild(lane);
+      grid.appendChild(col);
+    }
+    box.appendChild(grid);
+    var legend = make('div', 'strip-legend');
+    [['study', 'Studies'], ['work', 'Work'], ['personal', 'Personal']].concat(withWorkouts ? [['workout', 'Workout']] : [])
+      .forEach(function (k) {
+        var item = make('span');
+        item.appendChild(make('i', 'sw sw-' + k[0]));
+        item.appendChild(document.createTextNode(k[1]));
+        legend.appendChild(item);
+      });
+    box.appendChild(legend);
+  }
+
   function renderCommitments() {
     var list = el('commitment-list');
     list.textContent = '';
-    state.commitments.forEach(function (c) {
-      var li = make('li');
+    state.commitments.forEach(function (c, index) {
+      var li = make('li', 'type-' + c.type);
       var info = make('div');
-      info.appendChild(make('div', 'tag', TYPE_NAMES[c.type]));
+      var tag = make('div', 'tag');
+      tag.appendChild(make('i', 'sw sw-' + c.type));
+      tag.appendChild(document.createTextNode(TYPE_NAMES[c.type]));
+      info.appendChild(tag);
       info.appendChild(make('div', 'what', c.label));
       info.appendChild(make('div', 'when', describeDays(c.days) + ', ' + c.start + '–' + c.end));
       var del = make('button', 'link-btn', 'Remove');
@@ -322,18 +388,38 @@
       del.addEventListener('click', function () {
         state.commitments = state.commitments.filter(function (x) { return x.id !== c.id; });
         save(); renderCommitments();
+        toast('Removed “' + c.label + '”.', function () {
+          state.commitments.splice(index, 0, c);
+          save(); renderCommitments();
+        });
       });
       li.appendChild(info); li.appendChild(del);
       list.appendChild(li);
     });
     el('no-commitments').hidden = state.commitments.length > 0;
+    renderStrip(el('strip-week'), false);
   }
 
   function renderGoal() {
-    el('g-per-week').value = state.goal.perWeek;
-    el('g-duration').value = state.goal.duration;
+    var per = el('g-per-week'), dur = el('g-duration');
+    per.textContent = ''; dur.textContent = '';
+    [1, 2, 3, 4, 5].forEach(function (n) {
+      per.appendChild(chip('radio', 'g-per-week', n, String(n), +state.goal.perWeek === n, n + (n === 1 ? ' time' : ' times') + ' a week'));
+    });
+    [30, 45, 60, 90].forEach(function (n) {
+      dur.appendChild(chip('radio', 'g-duration', n, String(n), +state.goal.duration === n, n + ' minutes'));
+    });
     el('g-wake').value = state.goal.wake;
     el('g-cutoff').value = state.goal.cutoff;
+  }
+
+  function doneCount() {
+    return state.plan.filter(function (w) { return w.status === 'done' || w.status === 'short'; }).length;
+  }
+  function nextUp() {
+    var today = todayIndex();
+    var open = state.plan.filter(function (w) { return w.status === 'planned'; });
+    return open.filter(function (w) { return w.day >= today; })[0] || null;
   }
 
   function renderPlan() {
@@ -341,64 +427,80 @@
     list.textContent = '';
     var want = +state.goal.perWeek;
     var n = state.plan.length;
-    el('plan-summary').textContent = n === 0
-      ? 'We couldn’t find a free window this week. Try a longer day, a shorter workout, or fewer commitments.'
-      : (n < want
-        ? 'We found ' + n + ' of the ' + want + ' workouts you wanted, without touching anything else. That still counts.'
-        : n + ' workouts of ' + state.goal.duration + ' minutes, placed where you’ll still have energy. Nothing else is moved.');
+    el('plan-body').hidden = !n;
+    el('plan-empty').hidden = !!n;
+    el('plan-summary').textContent = !state.planned
+      ? 'Add your week first, then tap “Find time for me”.'
+      : n === 0
+        ? 'We couldn’t find a free window this week. Try a later “too tired” time, a shorter workout, or fewer commitments.'
+        : (n < want
+          ? 'We found ' + n + ' of the ' + want + ' workouts you wanted, without touching anything else. That still counts.'
+          : n + ' workouts of ' + state.goal.duration + ' minutes, placed where you’ll still have energy.');
 
-    // SEQ 2 for "Find time for me", shown right after the plan is made.
+    // SEQ for "Find time for me" / "Plan next week", shown right after the plan is made.
     var top = el('plan-seq');
     top.textContent = '';
     if (pendingEase && !pendingEase.workoutId) {
       top.appendChild(seqWidget('ease', pendingEase.task, pendingEase.task + ':' + pendingEase.n, false, function () { pendingEase = null; }));
     }
+    if (!n) return;
+
+    var done = doneCount();
+    el('plan-meter').querySelector('.meter-fill').style.width = (done / n * 100) + '%';
+    el('plan-meter-text').textContent = done + ' of ' + n + ' done this week';
+    renderStrip(el('strip-plan'), true);
 
     var today = todayIndex();
+    var next = nextUp();
     state.plan.forEach(function (w) {
-      var card = make('article', 'card workout' + (w.day === today ? ' is-today' : ''));
-      if (w.day === today) card.appendChild(make('p', 'today', 'Today'));
+      var isNext = next && w.id === next.id;
+      var card = make('article', 'card workout' + (isNext ? ' is-next' : '') + (w.status !== 'planned' ? ' is-done' : ''));
+      var flag = w.day === today ? 'Today' : isNext ? 'Next up' : '';
+      if (flag) card.appendChild(make('p', 'flag', flag));
       card.appendChild(make('h2', 'day', DAYS[w.day]));
-      card.appendChild(make('p', 'time', toTime(w.start) + ', ' + w.duration + ' min'));
+      card.appendChild(make('p', 'time', toTime(w.start) + '–' + toTime(w.start + w.duration) + ' · ' + w.duration + ' min'));
       card.appendChild(make('p', 'reason', w.reason));
-      // SEQ 1: small usefulness rating under each workout's details.
-      card.appendChild(seqWidget('usefulness', 'workout_usefulness', 'workout_usefulness:w' + w.id, true));
 
       if (w.status === 'done' || w.status === 'short') {
-        card.appendChild(make('p', 'status', w.status === 'short' ? 'Short one done ✓' : 'Done ✓'));
+        var st = make('div', 'status-row');
+        st.appendChild(make('p', 'status', w.status === 'short' ? '✓ Short one done' : '✓ Done'));
         var undo = make('button', 'link-btn', 'Undo');
         undo.type = 'button';
+        undo.setAttribute('aria-label', 'Undo, mark ' + DAYS[w.day] + ' as not done');
         undo.addEventListener('click', function () { w.status = 'planned'; pendingEase = null; save(); renderPlan(); });
-        card.appendChild(undo);
+        st.appendChild(undo);
+        card.appendChild(st);
       } else {
         var actions = make('div', 'workout-actions');
-        var done = make('button', 'btn primary small', 'Done');
-        done.type = 'button';
-        done.addEventListener('click', function () {
-          w.status = 'done'; pendingEase = { task: 'mark_done', workoutId: w.id }; save(); renderPlan();
-        });
+        var doneBtn = make('button', 'btn primary small', 'Done');
+        doneBtn.type = 'button';
+        doneBtn.addEventListener('click', function () { finish(w, 'done', 'mark_done'); });
         var tough = make('button', 'btn secondary small', 'Tough day?');
         tough.type = 'button';
         tough.setAttribute('aria-expanded', 'false');
-        actions.appendChild(done); actions.appendChild(tough);
+        actions.appendChild(doneBtn); actions.appendChild(tough);
         card.appendChild(actions);
 
         var panel = make('div', 'tough');
         panel.hidden = true;
-        panel.appendChild(make('p', null, 'Feeling drained or overwhelmed? Don’t skip it. Do a ' + SHORT_WORKOUT + '-minute workout instead. It still counts toward your goal, and helps you focus.'));
+        panel.appendChild(make('p', null, 'Drained? Don’t skip it. A ' + SHORT_WORKOUT + '-minute workout still counts.'));
         var pa = make('div', 'workout-actions');
         var shortBtn = make('button', 'btn primary small', 'I did the short one');
         shortBtn.type = 'button';
-        shortBtn.addEventListener('click', function () {
-          w.status = 'short'; pendingEase = { task: 'short_workout', workoutId: w.id }; save(); renderPlan();
-        });
-        var moveBtn = make('button', 'btn secondary small', 'Move it to a later day');
+        shortBtn.addEventListener('click', function () { finish(w, 'short', 'short_workout'); });
+        var moveBtn = make('button', 'btn secondary small', 'Move to a later day');
         moveBtn.type = 'button';
         moveBtn.addEventListener('click', function () {
+          var before = { day: w.day, start: w.start, reason: w.reason };
           if (moveWorkout(w)) {
             pendingEase = { task: 'move_workout', workoutId: w.id };
             state.plan.sort(function (a, b) { return a.day - b.day; });
             save(); renderPlan();
+            toast('Moved to ' + DAYS[w.day] + ' at ' + toTime(w.start) + '.', function () {
+              w.day = before.day; w.start = before.start; w.reason = before.reason;
+              state.plan.sort(function (a, b) { return a.day - b.day; });
+              pendingEase = null; save(); renderPlan();
+            });
           } else {
             panel.querySelector('p').textContent = 'There’s no free window later this week. The ' + SHORT_WORKOUT + '-minute version is your best option.';
           }
@@ -411,80 +513,126 @@
           tough.setAttribute('aria-expanded', String(!panel.hidden));
         });
       }
-      // SEQ 2: one-line ease question under the buttons, right after a task.
+      // Ease question right under the task that just finished.
       if (pendingEase && pendingEase.workoutId === w.id) {
         var t = pendingEase.task;
         card.appendChild(seqWidget('ease', t, t + ':w' + w.id, true, function () { pendingEase = null; }));
       }
+      // Small usefulness rating at the bottom of each workout.
+      card.appendChild(seqWidget('usefulness', 'workout_usefulness', 'workout_usefulness:w' + w.id, true));
       list.appendChild(card);
     });
-    if (!n) list.appendChild(make('p', 'empty', 'No workouts planned yet.'));
+  }
+
+  function finish(w, status, task) {
+    w.status = status;
+    pendingEase = { task: task, workoutId: w.id };
+    save(); renderPlan();
+    var done = doneCount(), total = state.plan.length;
+    var msg = done === total ? 'Week complete! All ' + total + ' workouts done.' : 'Nice! ' + done + ' of ' + total + ' done.';
+    toast(msg, function () { w.status = 'planned'; pendingEase = null; save(); renderPlan(); });
   }
 
   function renderProgress() {
-    var done = state.plan.filter(function (w) { return w.status === 'done' || w.status === 'short'; }).length;
+    var done = doneCount();
     var total = state.plan.length;
-    el('score-number').textContent = done + ' of ' + total + ' workouts';
+    el('score-ring').style.setProperty('--p', total ? Math.round(done / total * 100) : 0);
+    el('ring-label').textContent = total ? done + '/' + total : '–';
+    el('score-number').textContent = total ? done + ' of ' + total + ' workouts' : 'No plan yet';
     var msg;
-    if (!total) msg = 'Plan your week first.';
-    else if (done === total) msg = 'You’re on track! No class, shift or personal time missed. You made time for yourself.';
+    if (!total) msg = 'Plan your week first, on “My week”.';
+    else if (done === total) msg = 'You did it! Every workout, and no class, shift or personal time missed.';
     else if (done === 0) msg = 'Your first workout is coming up. Get your things ready the night before.';
-    else msg = (total - done === 1 ? 'One more workout' : (total - done) + ' more workouts') + ' to reach your goal this week.';
+    else msg = (total - done === 1 ? 'Just one more' : (total - done) + ' more') + ' to reach your goal this week.';
     el('score-text').textContent = msg;
+    el('view-progress').classList.toggle('all-done', total > 0 && done === total);
 
     var list = el('progress-list');
     list.textContent = '';
     state.plan.forEach(function (w) {
-      var li = make('li');
-      li.appendChild(make('span', null, DAYS[w.day] + ', ' + toTime(w.start)));
-      var label = w.status === 'done' ? 'Done ✓' : w.status === 'short' ? 'Short one done ✓' : 'Coming up';
-      li.appendChild(make('span', 'state' + (w.status === 'planned' ? '' : ' done'), label));
+      var isDone = w.status !== 'planned';
+      var li = make('li', isDone ? 'is-done' : '');
+      li.appendChild(make('span', 'tick', isDone ? '✓' : ''));
+      li.appendChild(make('span', 'grow', DAYS[w.day] + ', ' + toTime(w.start)));
+      li.appendChild(make('span', 'state' + (isDone ? ' done' : ''), w.status === 'done' ? 'Done' : w.status === 'short' ? 'Short one done' : w.day < todayIndex() ? 'Still open' : 'Coming up'));
       list.appendChild(li);
     });
   }
 
   // ---------- Events ----------
   function readGoal() {
-    state.goal.perWeek = +el('g-per-week').value;
-    state.goal.duration = +el('g-duration').value;
+    state.goal.perWeek = +(checkedValue('g-per-week') || state.goal.perWeek);
+    state.goal.duration = +(checkedValue('g-duration') || state.goal.duration);
     state.goal.wake = el('g-wake').value || '07:00';
     state.goal.cutoff = el('g-cutoff').value || '20:00';
     save();
   }
+
+  // Add-commitment form: hidden until needed.
+  var PRESETS = {
+    classes: { label: 'Classes', type: 'study', days: [0, 1, 2, 3, 4], start: '09:00', end: '16:00' },
+    shift: { label: 'Work shift', type: 'work', days: [], start: '17:00', end: '21:00' },
+    family: { label: 'Family time', type: 'personal', days: [6], start: '12:00', end: '18:00' },
+    study: { label: 'Study group', type: 'study', days: [], start: '18:00', end: '20:00' }
+  };
+  function openForm(open) {
+    el('commitment-form').hidden = !open;
+    el('add-open').hidden = open;
+    el('add-open').setAttribute('aria-expanded', String(open));
+    el('c-error').textContent = '';
+    el('view-week').classList.toggle('form-open', open);
+    if (open) el('c-label').focus(); else el('add-open').focus();
+  }
+  el('add-open').addEventListener('click', function () { el('commit-seq').textContent = ''; openForm(true); });
+  el('add-cancel').addEventListener('click', function () { openForm(false); });
+  document.querySelectorAll('[data-preset]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var p = PRESETS[b.dataset.preset];
+      el('c-label').value = p.label;
+      document.querySelector('input[name="c-type"][value="' + p.type + '"]').checked = true;
+      document.querySelectorAll('#c-days input').forEach(function (i) { i.checked = p.days.indexOf(+i.value) !== -1; });
+      el('c-start').value = p.start; el('c-end').value = p.end;
+      el('c-error').textContent = '';
+    });
+  });
+  el('weekdays').addEventListener('click', function () {
+    document.querySelectorAll('#c-days input').forEach(function (i) { i.checked = +i.value < 5; });
+  });
 
   el('commitment-form').addEventListener('submit', function (e) {
     e.preventDefault();
     var label = el('c-label').value.trim();
     var days = Array.prototype.map.call(document.querySelectorAll('#c-days input:checked'), function (i) { return +i.value; });
     var start = el('c-start').value, end = el('c-end').value;
-    var err = '';
-    if (!label) err = 'Give it a name, like “Classes”.';
-    else if (!days.length) err = 'Pick at least one day.';
-    else if (!start || !end || toMin(end) <= toMin(start)) err = '“Until” has to be after “From”.';
+    var err = '', focus = null;
+    if (!label) { err = 'Give it a name, like “Classes”.'; focus = el('c-label'); }
+    else if (!days.length) { err = 'Pick at least one day.'; focus = document.querySelector('#c-days input'); }
+    else if (!start || !end || toMin(end) <= toMin(start)) { err = '“Until” has to be after “From”.'; focus = el('c-end'); }
     el('c-error').textContent = err;
-    if (err) return;
-    state.commitments.push({ id: Date.now(), label: label, type: el('c-type').value, days: days, start: start, end: end });
+    if (err) { focus.focus(); return; }
+    state.commitments.push({ id: Date.now(), label: label, type: checkedValue('c-type') || 'study', days: days, start: start, end: end });
     save();
+    el('c-label').value = '';
+    document.querySelectorAll('#c-days input').forEach(function (i) { i.checked = false; });
+    openForm(false);
     renderCommitments();
+    toast('Added “' + label + '”.');
     var cs = el('commit-seq');
     cs.textContent = '';
     cs.appendChild(seqWidget('ease', 'add_commitment', 'add_commitment:' + (++askSeq), true, null));
-    el('c-label').value = '';
-    document.querySelectorAll('#c-days input').forEach(function (i) { i.checked = false; });
-    el('c-label').focus();
   });
 
-  ['g-per-week', 'g-duration', 'g-wake', 'g-cutoff'].forEach(function (id) {
-    el(id).addEventListener('change', readGoal);
-  });
+  el('goal-form').addEventListener('change', function () { el('g-error').textContent = ''; readGoal(); });
 
   el('find-time').addEventListener('click', function () {
     readGoal();
     if (toMin(state.goal.cutoff) <= toMin(state.goal.wake)) {
-      alert('“Too tired after” has to be later than when your day starts.');
+      el('g-error').textContent = '“Too tired after” has to be later than when your day starts.';
+      el('g-cutoff').focus();
       return;
     }
     state.plan = buildPlan();
+    state.planned = true;
     pendingEase = { task: 'find_time', n: ++askSeq };
     save();
     show('plan');
@@ -492,9 +640,11 @@
 
   el('next-week').addEventListener('click', function () {
     state.plan = buildPlan();
+    state.planned = true;
     pendingEase = { task: 'plan_next_week', n: ++askSeq };
     save();
     show('plan');
+    toast('New week planned.');
   });
 
   document.querySelectorAll('.step').forEach(function (b) {
@@ -534,12 +684,28 @@
     return card;
   }
 
+  var allRows = [], lastSource = '';
   function drawResults(rows, source) {
+    allRows = rows; lastSource = source;
+    var sel = el('dash-version'), keep = sel.value;
+    var versions = {};
+    rows.forEach(function (r) { versions[r.prototype_version] = 1; });
+    sel.textContent = '';
+    sel.appendChild(new Option('All versions', ''));
+    Object.keys(versions).sort().forEach(function (v) { sel.appendChild(new Option(v, v)); });
+    sel.value = versions[keep] ? keep : '';
+    drawFiltered();
+  }
+  function drawFiltered() {
+    var v = el('dash-version').value;
+    var rows = allRows.filter(function (r) { return !v || r.prototype_version === v; });
+    var source = lastSource + (v ? ' Showing ' + v + ' only.' : '');
     lastRows = rows;
     var people = {};
     rows.forEach(function (r) { people[r.participant_id] = 1; });
-    el('dash-summary').textContent = rows.length + ' answers from ' + Object.keys(people).length +
-      ' participant(s). ' + source + ' You are participant ' + state.participantId + '.';
+    var np = Object.keys(people).length;
+    el('dash-summary').textContent = rows.length + (rows.length === 1 ? ' answer' : ' answers') + ' from ' + np +
+      (np === 1 ? ' participant. ' : ' participants. ') + source + ' You are participant ' + state.participantId + '.';
 
     var body = el('dash-avg-rows');
     body.textContent = '';
@@ -590,6 +756,7 @@
   el('open-dashboard').addEventListener('click', function () { show('dashboard'); });
   el('dash-export').addEventListener('click', exportCsv);
   el('dash-refresh').addEventListener('click', renderDashboard);
+  el('dash-version').addEventListener('change', drawFiltered);
   el('dash-next').addEventListener('click', function () {
     sendQueue();
     state = JSON.parse(JSON.stringify(defaults));
@@ -600,6 +767,7 @@
     renderCommitments();
     renderGoal();
     el('commit-seq').textContent = '';
+    openForm(false);
     show('week');
   });
 
@@ -626,5 +794,6 @@
   renderDayPicker();
   renderCommitments();
   renderGoal();
+  if (state.plan.length) state.planned = true;
   show(state.plan.length ? state.view : 'week');
 })();

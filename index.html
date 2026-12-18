@@ -26,110 +26,122 @@
   <main class="wrap">
     <!-- 1. My week -->
     <section id="view-week" class="view" aria-labelledby="week-title">
+      <p class="stepper"><span class="dots" aria-hidden="true"><i class="on"></i><i></i><i></i></span>Step 1 of 3</p>
       <h1 id="week-title">My week</h1>
-      <p class="lead">Add what's fixed in your week. We'll fit your workouts around it, without touching your studies, work or personal time.</p>
+      <p class="lead">Add what's fixed in your week. We'll fit workouts around it.</p>
 
       <div class="columns">
         <div class="card">
-          <h2>My fixed commitments</h2>
+          <h2>Fixed commitments</h2>
+          <div class="weekstrip" id="strip-week" aria-hidden="true"></div>
           <ul id="commitment-list" class="commitments"></ul>
-          <p id="no-commitments" class="muted" hidden>Nothing added yet.</p>
+          <p id="no-commitments" class="empty" hidden>Nothing added yet. Start with your classes.</p>
+          <div id="commit-seq"></div>
 
-          <form id="commitment-form" class="form" novalidate>
+          <button type="button" id="add-open" class="btn secondary add-open" aria-expanded="false" aria-controls="commitment-form">+ Add a commitment</button>
+          <form id="commitment-form" class="form add-form" novalidate hidden>
             <h3>Add a commitment</h3>
-            <div class="row">
-              <label class="field grow">
-                <span>What is it?</span>
-                <input id="c-label" type="text" placeholder="e.g. Classes, Part-time job" required maxlength="40">
-              </label>
-              <label class="field">
-                <span>Type</span>
-                <select id="c-type">
-                  <option value="study">Studies</option>
-                  <option value="work">Work</option>
-                  <option value="personal">Personal / family</option>
-                </select>
-              </label>
+            <div class="presets" role="group" aria-label="Quick start">
+              <span class="muted small">Quick start:</span>
+              <button type="button" class="chip-btn" data-preset="classes">Classes</button>
+              <button type="button" class="chip-btn" data-preset="shift">Work shift</button>
+              <button type="button" class="chip-btn" data-preset="family">Family time</button>
+              <button type="button" class="chip-btn" data-preset="study">Study group</button>
             </div>
+            <label class="field">
+              <span>What is it?</span>
+              <input id="c-label" type="text" placeholder="e.g. Classes" required maxlength="40" autocomplete="off">
+            </label>
             <fieldset class="field">
-              <legend>Days</legend>
-              <div class="days" id="c-days"></div>
+              <legend>Type</legend>
+              <div class="chips">
+                <label class="chip"><input type="radio" name="c-type" value="study" checked><span><i class="sw sw-study" aria-hidden="true"></i>Studies</span></label>
+                <label class="chip"><input type="radio" name="c-type" value="work"><span><i class="sw sw-work" aria-hidden="true"></i>Work</span></label>
+                <label class="chip"><input type="radio" name="c-type" value="personal"><span><i class="sw sw-personal" aria-hidden="true"></i>Personal</span></label>
+              </div>
+            </fieldset>
+            <fieldset class="field">
+              <legend>Days <button type="button" id="weekdays" class="link-btn small">Mon–Fri</button></legend>
+              <div class="chips" id="c-days"></div>
             </fieldset>
             <div class="row">
               <label class="field"><span>From</span><input id="c-start" type="time" value="09:00" required></label>
               <label class="field"><span>Until</span><input id="c-end" type="time" value="16:00" required></label>
             </div>
             <p id="c-error" class="error" role="alert"></p>
-            <button type="submit" class="btn secondary">Add commitment</button>
-            <div id="commit-seq"></div>
+            <div class="form-actions">
+              <button type="button" id="add-cancel" class="btn secondary">Cancel</button>
+              <button type="submit" class="btn primary">Save</button>
+            </div>
           </form>
         </div>
 
         <div class="card">
           <h2>My goal</h2>
           <form id="goal-form" class="form">
-            <label class="field">
-              <span>I want to work out</span>
-              <select id="g-per-week">
-                <option value="1">1 time a week</option>
-                <option value="2">2 times a week</option>
-                <option value="3" selected>3 times a week</option>
-                <option value="4">4 times a week</option>
-                <option value="5">5 times a week</option>
-              </select>
-            </label>
-            <label class="field">
-              <span>For about</span>
-              <select id="g-duration">
-                <option value="30">30 minutes</option>
-                <option value="45" selected>45 minutes</option>
-                <option value="60">60 minutes</option>
-                <option value="90">90 minutes</option>
-              </select>
-            </label>
+            <fieldset class="field">
+              <legend>Workouts a week</legend>
+              <div class="chips" id="g-per-week"></div>
+            </fieldset>
+            <fieldset class="field">
+              <legend>Minutes each</legend>
+              <div class="chips" id="g-duration"></div>
+            </fieldset>
             <div class="row">
-              <label class="field"><span>My day starts at</span><input id="g-wake" type="time" value="07:00"></label>
+              <label class="field"><span>My day starts</span><input id="g-wake" type="time" value="07:00"></label>
               <label class="field"><span>Too tired after</span><input id="g-cutoff" type="time" value="20:00"></label>
             </div>
-            <p class="muted small">"Too tired after" is the time when, realistically, a workout won't happen anymore.</p>
+            <p class="muted small">"Too tired after" is when, realistically, a workout won't happen anymore.</p>
+            <p id="g-error" class="error" role="alert"></p>
           </form>
-          <div class="promise">
-            <p><strong>Without hurting:</strong></p>
-            <ul>
-              <li>My studies</li>
-              <li>My work</li>
-              <li>My personal life</li>
-            </ul>
-          </div>
-          <button type="button" id="find-time" class="btn primary block">Find time for me</button>
         </div>
+      </div>
+
+      <div class="cta-bar">
+        <p class="promise small">Studies, work and personal time stay untouched.</p>
+        <button type="button" id="find-time" class="btn primary">Find time for me</button>
       </div>
     </section>
 
     <!-- 2. My workouts -->
     <section id="view-plan" class="view" aria-labelledby="plan-title" hidden>
-      <h1 id="plan-title">Your workouts</h1>
+      <p class="stepper"><span class="dots" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i></span>Step 2 of 3</p>
+      <h1 id="plan-title">My workouts</h1>
       <p id="plan-summary" class="lead"></p>
       <div id="plan-seq" class="plan-seq"></div>
-      <div id="plan-list" class="plan-grid"></div>
-      <div class="card prep">
-        <h2>Get ready the night before</h2>
-        <ul class="checklist">
-          <li>Clothes and a towel</li>
-          <li>A water bottle</li>
-          <li>A snack, so you have energy after class or work</li>
-        </ul>
+      <div id="plan-body">
+        <div class="meter" id="plan-meter"><span class="meter-fill"></span></div>
+        <p id="plan-meter-text" class="muted small meter-text"></p>
+        <div class="card strip-card">
+          <h2 class="small-h">This week at a glance</h2>
+          <div class="weekstrip" id="strip-plan" aria-hidden="true"></div>
+        </div>
+        <div id="plan-list" class="plan-grid"></div>
+        <details class="card prep">
+          <summary>Get ready the night before</summary>
+          <ul class="checklist">
+            <li>Clothes and a towel</li>
+            <li>A water bottle</li>
+            <li>A snack, so you have energy after class or work</li>
+          </ul>
+        </details>
+        <div class="actions">
+          <button type="button" class="btn secondary" data-go="week">Change my week</button>
+          <button type="button" class="btn primary" data-go="progress">See my progress</button>
+        </div>
       </div>
-      <div class="actions">
-        <button type="button" class="btn secondary" data-go="week">Change my week</button>
-        <button type="button" class="btn primary" data-go="progress">I'll do it!</button>
+      <div id="plan-empty" class="empty" hidden>
+        <p>No workouts planned yet.</p>
+        <button type="button" class="btn primary" data-go="week">Plan my week</button>
       </div>
     </section>
 
     <!-- 3. Progress -->
     <section id="view-progress" class="view" aria-labelledby="progress-title" hidden>
-      <h1 id="progress-title">Your week</h1>
+      <p class="stepper"><span class="dots" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i></span>Step 3 of 3</p>
+      <h1 id="progress-title">My progress</h1>
       <div class="card score">
+        <div class="ring" id="score-ring" aria-hidden="true"><span id="ring-label"></span></div>
         <p id="score-number" class="big"></p>
         <p id="score-text"></p>
       </div>
@@ -144,6 +156,7 @@
     <section id="view-dashboard" class="view" aria-labelledby="dash-title" hidden>
       <h1 id="dash-title">Survey results</h1>
       <p id="dash-summary" class="lead"></p>
+      <label class="field dash-version"><span>Prototype version</span><select id="dash-version"><option value="">All versions</option></select></label>
       <div class="actions dash-actions">
         <button type="button" id="dash-next" class="btn primary">Start next participant</button>
         <button type="button" id="dash-export" class="btn secondary">Download CSV</button>
@@ -168,6 +181,8 @@
     <p class="muted small">Your week is saved only in this browser. <button type="button" id="open-dashboard" class="link-btn small">Survey results</button></p>
   </footer>
 
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden><span id="toast-text"></span><button type="button" id="toast-undo" class="toast-undo">Undo</button></div>
+
   <nav class="tabbar" aria-label="App sections">
     <button type="button" class="step" data-view="week">
       <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>
@@ -175,11 +190,11 @@
     </button>
     <button type="button" class="step" data-view="plan">
       <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-      <span>Workouts</span>
+      <span>My workouts</span>
     </button>
     <button type="button" class="step" data-view="progress">
       <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
-      <span>Progress</span>
+      <span>My progress</span>
     </button>
   </nav>
 

@@ -7,6 +7,10 @@ A phone app that helps master's students fit workouts around their classes, work
 3. **Tough day?** Do a 20-minute version instead of skipping, or move it to a later day.
 4. **Progress:** see how many workouts you've done this week, then plan next week.
 
+## Design
+
+Version 2.0 was redesigned with Nielsen's usability heuristics and cognitive principles (Hick's law, Fitts's law, recognition over recall, progressive disclosure, peak-end rule). See [UX-DESIGN.md](UX-DESIGN.md) for each change and why.
+
 ## Install on a phone
 
 Open https://iscwholesale04.github.io/workout-scheduler/ then:

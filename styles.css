@@ -7,7 +7,7 @@
   --line: #d9d9d9;
   --bg: #ffffff;
   --soft: #f6f4f1;
-  --accent: #9a5d1c;
+  --accent: #c93e22;  /* coral: white text 5:1 */
   --accent-ink: #ffffff;
   --ok: #1f6f43;
   --radius: 14px;
@@ -258,7 +258,7 @@ h1[tabindex="-1"]:focus { outline: none; }
 
 /* Toast: feedback with Undo */
 .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 30; display: flex; align-items: center; gap: 14px; max-width: calc(100% - 32px); padding: 10px 10px 10px 16px; background: var(--ink); color: #fff; border-radius: 12px; box-shadow: 0 6px 20px rgba(0, 0, 0, .2); font-weight: 600; }
-.toast-undo { font: inherit; font-weight: 800; color: #ffd9a8; background: none; border: 0; min-height: 40px; padding: 0 10px; cursor: pointer; text-decoration: underline; }
+.toast-undo { font: inherit; font-weight: 800; color: #ffb4a3; background: none; border: 0; min-height: 40px; padding: 0 10px; cursor: pointer; text-decoration: underline; }
 .toast-undo[hidden] { display: none; }
 
 /* Empty state with a way forward */
@@ -284,11 +284,11 @@ body, .top, .cta-bar { background: var(--page); }
 .tabbar { background: rgba(255, 255, 255, .97); }
 
 /* Cards: soft shadow instead of a heavy black outline */
-.card { border: 1px solid #e8e2d9; box-shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 6px 18px rgba(80, 60, 30, .06); }
+.card { border: 1px solid #e8e2d9; box-shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 6px 18px rgba(60, 40, 40, .06); }
 
 /* Main buttons in the warm brand colour */
 .btn.primary { background: var(--accent); border-color: var(--accent); }
-.btn.primary:hover { background: #824d15; }
+.btn.primary:hover { background: #a9321a; }
 .btn.secondary { border-color: #cfc6b8; }
 
 /* Workouts and progress in teal */

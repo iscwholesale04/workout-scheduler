@@ -1,7 +1,7 @@
 // Offline support. Network first, so every file always comes from the same
 // version; the cache is only used when there is no connection.
 // Survey answers (POST to Google) are never cached.
-var CACHE = 'make-time-v2.1';
+var CACHE = 'make-time-v2.2';
 var SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'config.js', 'manifest.webmanifest',
   'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 

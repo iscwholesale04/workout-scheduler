@@ -89,7 +89,7 @@ Information is grouped into small chunks, which keeps working memory free:
 
 | Change | Principle |
 |---|---|
-| A **second colour, teal**, used only for workouts and progress (Next up card, workout blocks, progress bar and ring, selected tab). The warm brown stays the colour for main buttons. | **Gestalt similarity**: one colour means one thing everywhere. **Aesthetic and minimalist design** (Nielsen #8): two colours only. |
+| A **second colour, teal**, used only for workouts and progress (Next up card, workout blocks, progress bar and ring, selected tab). Coral is the colour for main buttons and the logo (changed from brown in v2.2: coral is teal's complementary colour, so the two contrast without clashing). | **Gestalt similarity**: one colour means one thing everywhere. **Aesthetic and minimalist design** (Nielsen #8): two colours only. |
 | **Soft cards** (light shadow, thin border) on a warm off-white page, instead of heavy black outlines. | **Visual hierarchy**: less visual noise, so the important parts stand out. |
-| Text on both colours passes WCAG AA contrast (teal 5.5:1, brown 5.3:1 with white). | **Accessibility**. |
+| Text on both colours passes WCAG AA contrast (teal 5.5:1, coral 5:1 with white). | **Accessibility**. |
 | The SEQ rating buttons stay **neutral** (no red-to-green colours). | Avoids **survey bias**: colouring the scale would nudge answers. |

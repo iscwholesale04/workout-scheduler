@@ -308,3 +308,12 @@ body, .top, .cta-bar { background: var(--page); }
 .brand { color: var(--accent); }
 .strip-day.is-today .strip-lane { box-shadow: inset 0 0 0 2px var(--teal); }
 .strip-day.is-today .strip-name { color: var(--teal); }
+
+/* v2.4: behavior results */
+.dash-h3 { margin: 24px 0 6px; font-size: 1.05rem; }
+.small-lead { font-size: .95rem; margin-bottom: 12px; }
+.funnel { max-width: 640px; margin-top: 10px; }
+.funnel-row { grid-template-columns: 150px minmax(0, 1fr) 80px; font-size: .9rem; }
+.funnel .bar-fill { background: var(--teal); }
+.funnel .bar-track { height: 14px; }
+#beh-export { margin-bottom: 4px; }

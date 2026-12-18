@@ -31,4 +31,12 @@ No names, emails or other personal data are collected.
 Answers go to a shared Google Sheet through `google-apps-script.gs`, set up once (instructions at the top of that file).
 Put its web app URL in `config.js`. The **Survey results** link at the bottom of the app shows the average score per task and downloads a CSV.
 
+## Behavioral analytics
+
+Since v2.4 the app also records what people *do*, without asking them (an **events** tab in the same sheet):
+tasks started, completed and cancelled with the time taken, error messages, screens visited, and features used
+(Tough day, quick-start buttons, Undo). Only fixed event names are stored, never anything a person types.
+The **Survey results** page shows how far people got (funnel), completion rate and median time per task next to
+its SEQ score, and feature use, with a separate CSV download.
+
 Plain HTML, CSS and JavaScript with no build step, hosted on GitHub Pages.

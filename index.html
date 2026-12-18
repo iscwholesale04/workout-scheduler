@@ -5,20 +5,21 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="Find time to work out around your classes, work and personal life.">
   <meta name="theme-color" content="#ffffff">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Make Time">
   <title>Make Time: workouts that fit your week</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <header class="top">
     <div class="wrap top-inner">
       <p class="brand">Make Time</p>
-      <nav aria-label="Steps">
-        <ol class="steps">
-          <li><button type="button" class="step" data-view="week">1. My week</button></li>
-          <li><button type="button" class="step" data-view="plan">2. My workouts</button></li>
-          <li><button type="button" class="step" data-view="progress">3. Progress</button></li>
-        </ol>
-      </nav>
+      <button type="button" id="install-btn" class="link-btn small" hidden>Install app</button>
     </div>
   </header>
 
@@ -60,6 +61,7 @@
             </div>
             <p id="c-error" class="error" role="alert"></p>
             <button type="submit" class="btn secondary">Add commitment</button>
+            <div id="commit-seq"></div>
           </form>
         </div>
 
@@ -144,26 +146,21 @@
       <p id="dash-summary" class="lead"></p>
       <div class="actions dash-actions">
         <button type="button" id="dash-next" class="btn primary">Start next participant</button>
-        <button type="button" id="dash-export" class="btn secondary">Export CSV</button>
-        <button type="button" id="dash-clear" class="btn secondary">Clear answers</button>
+        <button type="button" id="dash-export" class="btn secondary">Download CSV</button>
+        <button type="button" id="dash-refresh" class="btn secondary">Refresh</button>
       </div>
 
-      <h2 class="dash-h">SEQ 1: Is the workout useful?</h2>
-      <p class="muted small">Asked on every workout card. 1 = Not useful, 5 = Very useful.</p>
-      <div id="dash-usefulness" class="stat-grid"></div>
-
-      <h2 class="dash-h">SEQ 2: How easy was the task? (one per task)</h2>
-      <p class="muted small">Asked right after each task. 1 = Very difficult, 5 = Very easy.</p>
-      <div id="dash-ease" class="stat-grid"></div>
-
-      <h2 class="dash-h">All answers</h2>
+      <h2 class="dash-h">Average score per task</h2>
+      <p class="muted small">Scores are 1 to 5. For tasks: 1 = Very difficult, 5 = Very easy. For workout usefulness: 1 = Not useful, 5 = Very useful.</p>
       <div class="table-wrap">
         <table class="dash-table">
-          <thead><tr><th scope="col">Time</th><th scope="col">Participant</th><th scope="col">Survey</th><th scope="col">Task or workout</th><th scope="col">Rating</th></tr></thead>
-          <tbody id="dash-rows"></tbody>
+          <thead><tr><th scope="col">Task</th><th scope="col">Task ID</th><th scope="col" class="num">Average</th><th scope="col" class="num">Answers</th></tr></thead>
+          <tbody id="dash-avg-rows"></tbody>
         </table>
       </div>
-      <p id="dash-empty" class="muted">No answers yet.</p>
+
+      <h2 class="dash-h">Score breakdown per task</h2>
+      <div id="dash-ease" class="stat-grid"></div>
     </section>
   </main>
 
@@ -171,6 +168,22 @@
     <p class="muted small">Your week is saved only in this browser. <button type="button" id="open-dashboard" class="link-btn small">Survey results</button></p>
   </footer>
 
+  <nav class="tabbar" aria-label="App sections">
+    <button type="button" class="step" data-view="week">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>
+      <span>My week</span>
+    </button>
+    <button type="button" class="step" data-view="plan">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+      <span>Workouts</span>
+    </button>
+    <button type="button" class="step" data-view="progress">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+      <span>Progress</span>
+    </button>
+  </nav>
+
+  <script src="config.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

@@ -33,61 +33,88 @@
     try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) { /* ignore */ }
   }
 
-  // ---------- SEQ analytics (saved in this browser) ----------
-  var EVENTS_KEY = 'make-time-seq-v1';
+  // ---------- SEQ analytics ----------
+  // Each answer: anonymous participant ID, task ID, score 1-5, time, prototype version.
+  // Sent to the shared Google Sheet (config.js endpoint) and kept locally as a backup.
+  var CONFIG = window.MAKE_TIME_CONFIG || {};
+  var ENDPOINT = CONFIG.endpoint || '';
+  var VERSION = CONFIG.version || 'v1';
+  var EVENTS_KEY = 'make-time-seq-v2';
+  var QUEUE_KEY = 'make-time-seq-queue-v2';
   var SEQS = {
-    usefulness: {
-      name: 'SEQ 1: Workout usefulness',
-      question: 'Overall, do you find this workout useful?',
-      low: 'Not useful', high: 'Very useful'
-    },
-    ease: {
-      name: 'SEQ 2: Task ease',
-      question: 'Overall, how easy or difficult was it to complete this task?',
-      low: 'Very difficult', high: 'Very easy'
-    }
+    usefulness: { question: 'Overall, do you find this workout useful?', low: 'Not useful', high: 'Very useful' },
+    ease: { question: 'Overall, how easy or difficult was it to complete this task?', low: 'Very difficult', high: 'Very easy' }
   };
   var TASKS = {
+    add_commitment: 'Add a commitment',
     find_time: 'Find time for me',
     mark_done: 'Mark a workout as done',
     short_workout: 'Do the short one (tough day)',
-    move_workout: 'Move it to a later day (tough day)'
+    move_workout: 'Move it to a later day (tough day)',
+    plan_next_week: 'Plan next week',
+    workout_usefulness: 'Workout usefulness'
   };
-  if (!state.participant) state.participant = 1;
+  function newParticipantId() {
+    var chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', id = 'P-';
+    var rnd = new Uint8Array(6);
+    (window.crypto || window.msCrypto).getRandomValues(rnd);
+    for (var i = 0; i < 6; i++) id += chars[rnd[i] % chars.length];
+    return id;
+  }
+  if (!state.participantId) state.participantId = newParticipantId();
   if (!state.answered) state.answered = {};
 
-  function loadEvents() {
-    try { return JSON.parse(localStorage.getItem(EVENTS_KEY)) || []; } catch (e) { return []; }
+  function readList(key) { try { return JSON.parse(localStorage.getItem(key)) || []; } catch (e) { return []; } }
+  function writeList(key, list) { try { localStorage.setItem(key, JSON.stringify(list)); } catch (e) { /* ignore */ } }
+
+  function sendQueue() {
+    var queue = readList(QUEUE_KEY);
+    if (!ENDPOINT || !queue.length || !navigator.onLine) return;
+    fetch(ENDPOINT, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(queue.slice(0, 50))
+    }).then(function () {
+      var sentIds = queue.slice(0, 50).map(function (r) { return r.response_id; });
+      writeList(QUEUE_KEY, readList(QUEUE_KEY).filter(function (r) { return sentIds.indexOf(r.response_id) === -1; }));
+    }).catch(function () { /* stays queued; retried later */ });
   }
-  function saveEvents(list) {
-    try { localStorage.setItem(EVENTS_KEY, JSON.stringify(list)); } catch (e) { /* ignore */ }
-  }
+  window.addEventListener('online', sendQueue);
+
   // One answer per question per participant: answering again replaces it.
-  function track(seq, key, label, rating) {
-    var list = loadEvents().filter(function (e) {
-      return !(e.seq === seq && e.key === key && e.participant === state.participant);
-    });
-    list.push({
-      seq: seq, key: key, label: label, rating: rating,
-      participant: state.participant, time: new Date().toISOString()
-    });
-    saveEvents(list);
-    state.answered[seq + ':' + key] = rating;
+  function track(taskId, key, score) {
+    var row = {
+      response_id: state.participantId + ':' + key,
+      participant_id: state.participantId,
+      task_id: taskId,
+      score: score,
+      time: new Date().toISOString(),
+      prototype_version: VERSION
+    };
+    var swap = function (list) {
+      return list.filter(function (r) { return r.response_id !== row.response_id; }).concat([row]);
+    };
+    writeList(EVENTS_KEY, swap(readList(EVENTS_KEY)));
+    writeList(QUEUE_KEY, swap(readList(QUEUE_KEY)));
+    state.answered[key] = score;
     save();
+    sendQueue();
   }
 
   // A row of 1-5 buttons. `small` is the compact in-card version.
-  function seqWidget(seq, key, label, small, onDone) {
-    var def = SEQS[seq];
+  function seqWidget(type, taskId, key, small, onDone) {
+    var def = SEQS[type];
     var box = make('div', 'seq' + (small ? ' seq-small' : ''));
-    var qid = 'q-' + seq + '-' + key.replace(/[^a-z0-9]/gi, '');
+    var qid = 'q-' + key.replace(/[^a-z0-9]/gi, '');
     var q = make('p', 'seq-q', def.question);
     q.id = qid;
     box.appendChild(q);
     var row = make('div', 'seq-scale');
     row.setAttribute('role', 'group');
     row.setAttribute('aria-labelledby', qid);
-    var current = state.answered[seq + ':' + key];
+    var current = state.answered[key];
+    var thanks = make('p', 'seq-thanks');
     for (var i = 1; i <= 5; i++) {
       (function (n) {
         var b = make('button', 'seq-btn', String(n));
@@ -95,10 +122,8 @@
         b.setAttribute('aria-pressed', String(current === n));
         b.setAttribute('aria-label', n + ' of 5' + (n === 1 ? ', ' + def.low : n === 5 ? ', ' + def.high : ''));
         b.addEventListener('click', function () {
-          track(seq, key, label, n);
-          row.querySelectorAll('.seq-btn').forEach(function (x) {
-            x.setAttribute('aria-pressed', String(x === b));
-          });
+          track(taskId, key, n);
+          row.querySelectorAll('.seq-btn').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
           thanks.textContent = 'Thanks, saved.';
           if (onDone) onDone(n);
         });
@@ -110,7 +135,6 @@
     ends.appendChild(make('span', null, '1 = ' + def.low));
     ends.appendChild(make('span', null, '5 = ' + def.high));
     box.appendChild(ends);
-    var thanks = make('p', 'seq-thanks');
     thanks.setAttribute('aria-live', 'polite');
     box.appendChild(thanks);
     return box;
@@ -118,6 +142,7 @@
 
   // Which task just finished, so its ease question shows in the right place.
   var pendingEase = null; // { task: 'mark_done', workoutId: 123 } or { task: 'find_time' }
+  var askSeq = 0; // makes each repeat of a page-level task its own answer
 
   // ---------- Time helpers ----------
   function toMin(t) { var p = t.split(':'); return (+p[0]) * 60 + (+p[1]); }
@@ -325,8 +350,8 @@
     // SEQ 2 for "Find time for me", shown right after the plan is made.
     var top = el('plan-seq');
     top.textContent = '';
-    if (pendingEase && pendingEase.task === 'find_time') {
-      top.appendChild(seqWidget('ease', 'find_time', TASKS.find_time, false, function () { pendingEase = null; }));
+    if (pendingEase && !pendingEase.workoutId) {
+      top.appendChild(seqWidget('ease', pendingEase.task, pendingEase.task + ':' + pendingEase.n, false, function () { pendingEase = null; }));
     }
 
     var today = todayIndex();
@@ -337,7 +362,7 @@
       card.appendChild(make('p', 'time', toTime(w.start) + ', ' + w.duration + ' min'));
       card.appendChild(make('p', 'reason', w.reason));
       // SEQ 1: small usefulness rating under each workout's details.
-      card.appendChild(seqWidget('usefulness', 'w' + w.id, DAYS[w.day] + ' ' + toTime(w.start), true));
+      card.appendChild(seqWidget('usefulness', 'workout_usefulness', 'workout_usefulness:w' + w.id, true));
 
       if (w.status === 'done' || w.status === 'short') {
         card.appendChild(make('p', 'status', w.status === 'short' ? 'Short one done ✓' : 'Done ✓'));
@@ -389,7 +414,7 @@
       // SEQ 2: one-line ease question under the buttons, right after a task.
       if (pendingEase && pendingEase.workoutId === w.id) {
         var t = pendingEase.task;
-        card.appendChild(seqWidget('ease', t + ':w' + w.id, TASKS[t] + ' (' + DAYS[w.day] + ')', true, function () { pendingEase = null; }));
+        card.appendChild(seqWidget('ease', t, t + ':w' + w.id, true, function () { pendingEase = null; }));
       }
       list.appendChild(card);
     });
@@ -441,6 +466,9 @@
     state.commitments.push({ id: Date.now(), label: label, type: el('c-type').value, days: days, start: start, end: end });
     save();
     renderCommitments();
+    var cs = el('commit-seq');
+    cs.textContent = '';
+    cs.appendChild(seqWidget('ease', 'add_commitment', 'add_commitment:' + (++askSeq), true, null));
     el('c-label').value = '';
     document.querySelectorAll('#c-days input').forEach(function (i) { i.checked = false; });
     el('c-label').focus();
@@ -457,13 +485,14 @@
       return;
     }
     state.plan = buildPlan();
-    pendingEase = { task: 'find_time' };
+    pendingEase = { task: 'find_time', n: ++askSeq };
     save();
     show('plan');
   });
 
   el('next-week').addEventListener('click', function () {
     state.plan = buildPlan();
+    pendingEase = { task: 'plan_next_week', n: ++askSeq };
     save();
     show('plan');
   });
@@ -475,81 +504,83 @@
     b.addEventListener('click', function () { show(b.dataset.go); });
   });
 
-  // ---------- Dashboard ----------
-  function statsBlock(title, question, def, events) {
+  // ---------- Results ----------
+  var lastRows = [];
+
+  function statsBlock(title, def, rows) {
     var card = make('article', 'card stat');
     card.appendChild(make('h3', null, title));
-    card.appendChild(make('p', 'muted small', '\u201c' + question + '\u201d'));
-    var n = events.length;
-    var avg = n ? events.reduce(function (s, e) { return s + e.rating; }, 0) / n : 0;
+    card.appendChild(make('p', 'muted small', '\u201c' + def.question + '\u201d'));
+    var n = rows.length;
+    var avg = n ? rows.reduce(function (s, r) { return s + Number(r.score); }, 0) / n : 0;
     var nums = make('div', 'stat-nums');
-    var a = make('p', 'stat-avg', n ? avg.toFixed(1) : '\u2013');
-    nums.appendChild(a);
+    nums.appendChild(make('p', 'stat-avg', n ? avg.toFixed(1) : '\u2013'));
     nums.appendChild(make('p', 'muted small', n ? 'average of 5, from ' + n + (n === 1 ? ' answer' : ' answers') : 'No answers yet'));
     card.appendChild(nums);
     var bars = make('div', 'bars');
-    for (var r = 5; r >= 1; r--) {
-      var count = events.filter(function (e) { return e.rating === r; }).length;
-      var row = make('div', 'bar-row');
-      row.appendChild(make('span', 'bar-label', r + (r === 5 ? ' ' + def.high : r === 1 ? ' ' + def.low : '')));
-      var track = make('span', 'bar-track');
+    for (var s = 5; s >= 1; s--) {
+      var count = rows.filter(function (r) { return Number(r.score) === s; }).length;
+      var line = make('div', 'bar-row');
+      line.appendChild(make('span', 'bar-label', s + (s === 5 ? ' ' + def.high : s === 1 ? ' ' + def.low : '')));
+      var trackEl = make('span', 'bar-track');
       var fill = make('span', 'bar-fill');
       fill.style.width = (n ? (count / n) * 100 : 0) + '%';
-      track.appendChild(fill);
-      row.appendChild(track);
-      row.appendChild(make('span', 'bar-count', String(count)));
-      bars.appendChild(row);
+      trackEl.appendChild(fill);
+      line.appendChild(trackEl);
+      line.appendChild(make('span', 'bar-count', String(count)));
+      bars.appendChild(line);
     }
     card.appendChild(bars);
     return card;
   }
 
-  function renderDashboard() {
-    var events = loadEvents();
-    var participants = {};
-    events.forEach(function (e) { participants[e.participant] = 1; });
-    el('dash-summary').textContent = events.length
-      ? events.length + ' answers from ' + Object.keys(participants).length + ' participant(s) on this device. You are recording participant ' + state.participant + '.'
-      : 'No answers on this device yet. You are recording participant ' + state.participant + '.';
+  function drawResults(rows, source) {
+    lastRows = rows;
+    var people = {};
+    rows.forEach(function (r) { people[r.participant_id] = 1; });
+    el('dash-summary').textContent = rows.length + ' answers from ' + Object.keys(people).length +
+      ' participant(s). ' + source + ' You are participant ' + state.participantId + '.';
 
-    var u = el('dash-usefulness');
-    u.textContent = '';
-    var useful = events.filter(function (e) { return e.seq === 'usefulness'; });
-    u.appendChild(statsBlock('All workouts', SEQS.usefulness.question, SEQS.usefulness, useful));
-    DAYS.forEach(function (d) {
-      var forDay = useful.filter(function (e) { return e.label.indexOf(d) === 0; });
-      if (forDay.length) u.appendChild(statsBlock(d + ' workouts', SEQS.usefulness.question, SEQS.usefulness, forDay));
-    });
-
-    var g = el('dash-ease');
-    g.textContent = '';
-    Object.keys(TASKS).forEach(function (t) {
-      var forTask = events.filter(function (e) { return e.seq === 'ease' && e.key.split(':')[0] === t; });
-      g.appendChild(statsBlock(TASKS[t], SEQS.ease.question, SEQS.ease, forTask));
-    });
-
-    var body = el('dash-rows');
+    var body = el('dash-avg-rows');
     body.textContent = '';
-    events.slice().reverse().forEach(function (e) {
+    var grid = el('dash-ease');
+    grid.textContent = '';
+    Object.keys(TASKS).forEach(function (t) {
+      var forTask = rows.filter(function (r) { return r.task_id === t; });
+      var n = forTask.length;
+      var avg = n ? forTask.reduce(function (s, r) { return s + Number(r.score); }, 0) / n : null;
       var tr = make('tr');
-      [new Date(e.time).toLocaleString(), 'P' + e.participant, SEQS[e.seq].name, e.label, String(e.rating)].forEach(function (v) {
-        tr.appendChild(make('td', null, v));
-      });
+      tr.appendChild(make('td', null, TASKS[t]));
+      tr.appendChild(make('td', 'mono', t));
+      tr.appendChild(make('td', 'num', avg === null ? '\u2013' : avg.toFixed(2)));
+      tr.appendChild(make('td', 'num', String(n)));
       body.appendChild(tr);
+      grid.appendChild(statsBlock(TASKS[t], t === 'workout_usefulness' ? SEQS.usefulness : SEQS.ease, forTask));
     });
-    el('dash-empty').hidden = events.length > 0;
+  }
+
+  function renderDashboard() {
+    var local = readList(EVENTS_KEY);
+    if (!ENDPOINT) {
+      drawResults(local, 'Shared storage isn\u2019t set up yet, so these are only the answers from this device.');
+      return;
+    }
+    el('dash-summary').textContent = 'Loading results from the shared sheet\u2026';
+    sendQueue();
+    fetch(ENDPOINT).then(function (r) { return r.json(); }).then(function (data) {
+      drawResults(data.rows || [], 'From the shared sheet, all devices.');
+    }).catch(function () {
+      drawResults(local, 'Couldn\u2019t reach the shared sheet, so these are only the answers from this device.');
+    });
   }
 
   function exportCsv() {
-    var rows = [['time', 'participant', 'survey', 'question', 'task_or_workout', 'rating']];
-    loadEvents().forEach(function (e) {
-      rows.push([e.time, e.participant, e.seq, SEQS[e.seq].question, e.label, e.rating]);
-    });
-    var csv = rows.map(function (r) {
-      return r.map(function (v) { return '"' + String(v).replace(/"/g, '""') + '"'; }).join(',');
-    }).join('\n');
+    var cols = ['participant_id', 'task_id', 'score', 'time', 'prototype_version'];
+    var lines = [cols.join(',')].concat(lastRows.map(function (r) {
+      return cols.map(function (c) { return '"' + String(r[c]).replace(/"/g, '""') + '"'; }).join(',');
+    }));
     var a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+    a.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' }));
     a.download = 'make-time-seq-results.csv';
     document.body.appendChild(a);
     a.click();
@@ -558,23 +589,37 @@
 
   el('open-dashboard').addEventListener('click', function () { show('dashboard'); });
   el('dash-export').addEventListener('click', exportCsv);
+  el('dash-refresh').addEventListener('click', renderDashboard);
   el('dash-next').addEventListener('click', function () {
-    var keep = state.participant + 1;
+    sendQueue();
     state = JSON.parse(JSON.stringify(defaults));
-    state.participant = keep;
+    state.participantId = newParticipantId();
     state.answered = {};
     pendingEase = null;
     save();
     renderCommitments();
     renderGoal();
+    el('commit-seq').textContent = '';
     show('week');
   });
-  el('dash-clear').addEventListener('click', function () {
-    if (!confirm('Delete all survey answers saved on this device? This can\u2019t be undone. Export a CSV first if you need them.')) return;
-    saveEvents([]);
-    state.answered = {};
-    save();
-    renderDashboard();
+
+  sendQueue();
+
+  // ---------- Installable app ----------
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    navigator.serviceWorker.register('sw.js').catch(function () { /* app still works online */ });
+  }
+  var installPrompt = null;
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault();
+    installPrompt = e;
+    el('install-btn').hidden = false;
+  });
+  el('install-btn').addEventListener('click', function () {
+    if (!installPrompt) return;
+    installPrompt.prompt();
+    installPrompt = null;
+    el('install-btn').hidden = true;
   });
 
   // ---------- Start ----------

@@ -6,8 +6,8 @@
   --muted: #5b5b5b;
   --line: #d9d9d9;
   --bg: #ffffff;
-  --soft: #f6f4f1;
-  --accent: #c93e22;  /* coral: white text 5:1 */
+  --soft: #eef3f2;
+  --accent: #0f766e;  /* teal: white text 5.5:1 */
   --accent-ink: #ffffff;
   --ok: #1f6f43;
   --radius: 14px;
@@ -258,7 +258,7 @@ h1[tabindex="-1"]:focus { outline: none; }
 
 /* Toast: feedback with Undo */
 .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 30; display: flex; align-items: center; gap: 14px; max-width: calc(100% - 32px); padding: 10px 10px 10px 16px; background: var(--ink); color: #fff; border-radius: 12px; box-shadow: 0 6px 20px rgba(0, 0, 0, .2); font-weight: 600; }
-.toast-undo { font: inherit; font-weight: 800; color: #ffb4a3; background: none; border: 0; min-height: 40px; padding: 0 10px; cursor: pointer; text-decoration: underline; }
+.toast-undo { font: inherit; font-weight: 800; color: #8fe3d6; background: none; border: 0; min-height: 40px; padding: 0 10px; cursor: pointer; text-decoration: underline; }
 .toast-undo[hidden] { display: none; }
 
 /* Empty state with a way forward */
@@ -277,31 +277,31 @@ h1[tabindex="-1"]:focus { outline: none; }
   --teal: #0f766e;        /* second colour: workouts and progress (white text 5.5:1) */
   --teal-soft: #e6f4f2;
   --ok: #0f766e;
-  --page: #faf7f2;
+  --page: #f5f8f7;
 }
 body, .top, .cta-bar { background: var(--page); }
-.cta-bar { background: rgba(250, 247, 242, .96); }
+.cta-bar { background: rgba(245, 248, 247, .96); }
 .tabbar { background: rgba(255, 255, 255, .97); }
 
 /* Cards: soft shadow instead of a heavy black outline */
-.card { border: 1px solid #e8e2d9; box-shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 6px 18px rgba(60, 40, 40, .06); }
+.card { border: 1px solid #dfe7e5; box-shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 6px 18px rgba(20, 60, 55, .07); }
 
 /* Main buttons in the warm brand colour */
 .btn.primary { background: var(--accent); border-color: var(--accent); }
-.btn.primary:hover { background: #a9321a; }
-.btn.secondary { border-color: #cfc6b8; }
+.btn.primary:hover { background: #0b5d57; }
+.btn.secondary { border-color: #c5d3d0; }
 
 /* Workouts and progress in teal */
 .blk-workout, .sw-workout { background: var(--teal); }
 .workout.is-next { border: 2px solid var(--teal); box-shadow: 0 6px 20px rgba(15, 118, 110, .15); }
 .workout .flag { display: inline-block; align-self: flex-start; padding: 2px 10px; border-radius: 999px; background: var(--teal-soft); color: var(--teal); }
-.meter { background: #ece6dc; }
+.meter { background: #e2eae8; }
 .meter-fill { background: var(--teal); }
-.ring { background: conic-gradient(var(--teal) calc(var(--p) * 1%), #ece6dc 0); }
+.ring { background: conic-gradient(var(--teal) calc(var(--p) * 1%), #e2eae8 0); }
 .all-done .score { border-color: var(--teal); background: var(--teal-soft); }
 .all-done .ring span { background: var(--teal-soft); color: var(--teal); }
 .dots i.on { background: var(--teal); }
-.strip-lane, .commitments li, .add-form, .plan-seq { background: #f3eee6; }
+.strip-lane, .commitments li, .add-form, .plan-seq { background: #ebf1ef; }
 
 /* Selected tab gets a soft pill */
 .tabbar .step[aria-current="page"] { color: var(--teal); background: var(--teal-soft); }
